@@ -1,6 +1,6 @@
 // Semantic search: embeds the query with Workers AI and returns the closest Consi entries from Vectorize.
 // Stores nothing. Returns {off:true} if the bindings are missing, so the app quietly falls back to keyword search.
-const MODEL = "@cf/baai/bge-small-en-v1.5", PER_DEVICE_DAY = 100, ANON_DAY = 2000, SITE_DAY = 20000;
+const MODEL = "@cf/baai/bge-small-en-v1.5", PER_DEVICE_DAY = 400, ANON_DAY = 2000, SITE_DAY = 30000;   // Dec 3, 2026: per device 100 -> 400, site 20,000 -> 30,000 (every box searches by meaning now)
 export async function onRequestGet({ request, env }) {
   try {
     if (!env.AI || !env.VECTORIZE) return Response.json({ off: true });
