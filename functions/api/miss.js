@@ -1,6 +1,6 @@
 // Consi "search found little or nothing" log. Stores only: the search text (already stripped of emails, phone numbers,
 // and long number strings by the app, and again here), how many results it found, the kind (none = no results,
-// few = one result, noclick = 2+ results but nothing tapped), the day, the time, and the app build.
+// few = one result, noclick = 2+ results but nothing tapped, nojudge = a judge name Consi doesn't list), the day, the time, and the app build.
 // No device ID, IP address, or location is stored. Records are deleted after 90 days (privacy policy). Needs D1 bound as DB.
 export async function onRequestPost({ request, env }) {
   try {
@@ -10,7 +10,7 @@ export async function onRequestPost({ request, env }) {
       .replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
     if (q.length < 3) return new Response(null, { status: 204 });
     const n = Math.max(0, Math.min(999, parseInt(b.n, 10) || 0));
-    const kind = ["none", "few", "noclick"].includes(b.kind) ? b.kind : (n ? "few" : "none");
+    const kind = ["none", "few", "noclick", "nojudge"].includes(b.kind) ? b.kind : (n ? "few" : "none");
     const build = String(b.v || "").replace(/[^a-z0-9]/gi, "").slice(0, 16);
     const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS misses (q TEXT, n INTEGER, day TEXT, ts INTEGER, build TEXT, kind TEXT)").run();
