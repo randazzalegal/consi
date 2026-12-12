@@ -17,7 +17,15 @@ function clean(o) {
   return { cites, q: String((o && o.q) || "").replace(/[^\w\s'.()§-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80),
     court: String((o && o.court) || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10), state: String((o && o.state) || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 2) };
 }
-function parse(txt) { const m = String(txt || "").match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch (e) { return null; } }
+// Dec 11, 2026: the live reader returned nothing for every search. Accept every reply shape Workers AI uses (a string,
+// an already-parsed object, or {result:{response}}), take the first complete {...}, and say why when it finds nothing.
+function parse(r) {
+  if (r && typeof r === "object" && !Array.isArray(r) && (r.cites || r.q)) return r;
+  const t = String(r == null ? "" : (typeof r === "object" ? JSON.stringify(r) : r));
+  const a = t.indexOf("{"); if (a < 0) return null;
+  for (let b = t.lastIndexOf("}"); b > a; b = t.lastIndexOf("}", b - 1)) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { } }
+  return null;
+}
 export async function onRequestGet({ request, env }) {
   try {
     if (!env.AI) return json({ off: 1 });
@@ -35,11 +43,11 @@ export async function onRequestGet({ request, env }) {
       if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM qreads WHERE day < ?").bind(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)).run();
     }
     const msg = [{ role: "system", content: SYS }, { role: "user", content: (ctx ? "Searched inside: " + ctx + "\n" : "") + "Query: " + q }];
-    let o = null;
+    let o = null, why = "";
     for (const model of [FAST, BIG]) {
-      try { const out = await env.AI.run(model, { messages: msg, max_tokens: 160, temperature: 0 }); o = parse(out && (out.response || (out.result && out.result.response))); if (o) break; } catch (e) { }
+      try { const out = await env.AI.run(model, { messages: msg, max_tokens: 320, temperature: 0 }); const r = out && (out.response != null ? out.response : (out.result && out.result.response != null ? out.result.response : out)); o = parse(r); if (o) break; why = "unreadable reply: " + String(typeof r === "object" ? JSON.stringify(r) : r).slice(0, 120); } catch (e) { why = "model error: " + String((e && e.message) || e).slice(0, 120); }
     }
-    if (!o) return json({ cites: [], q: "" });
+    if (!o) return json({ cites: [], q: "", why });
     return json(clean(o));
   } catch (e) { return json({ off: 1 }); }
 }
